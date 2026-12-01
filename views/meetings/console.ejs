@@ -108,6 +108,7 @@
       const s = slides[current];
       const keep = current === lastIndex ? $('preview').scrollTop : 0; // agenda refreshes keep your place
       $('preview').innerHTML = s ? s.html : '';
+      $('preview').querySelectorAll('a[href]').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
       $('preview').scrollTop = keep; lastIndex = current;
       $('jump').innerHTML = slides.map((x, i) => `<option value="${i}" ${i === current ? 'selected' : ''}>${i + 1}. ${hg.escapeHtml(x.title)}</option>`).join('');
       const tools = $('proposal-tools');

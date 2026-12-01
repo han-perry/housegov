@@ -78,6 +78,8 @@
       const state = await (await fetch(`${BASE}/meetings/${MID}/state`)).json();
       document.getElementById('slides').innerHTML = state.slides
         .map((s) => `<section data-kind="${s.kind}">${s.html}</section>`).join('');
+      // Links in slides open in a new tab so the projector never leaves the deck.
+      document.getElementById('slides').querySelectorAll('a[href]').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
       live = state.status === 'live';
       return state;
     }

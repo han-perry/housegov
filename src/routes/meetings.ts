@@ -133,6 +133,29 @@ router.post("/:id", manage, load, async (req, res) => {
   res.redirect(`/meetings/${m.id}/manage`);
 });
 
+// Delete a meeting that hasn't started. Proposals on its agenda go back to the
+// open pool (and so to the next meeting); the deletion is noted in their history.
+router.post("/:id/delete", manage, load, async (req, res) => {
+  const m = M(req);
+  if (m.status !== "scheduled") {
+    req.flash("danger", m.status === "live" ? "This meeting has started. Adjourn it instead." : "Completed meetings can't be deleted.");
+    return res.redirect(`/meetings/${m.id}/manage`);
+  }
+  const user = req.user!.username;
+  const moved = await db.tx(async () => {
+    const held = await db.all("SELECT id FROM proposals WHERE meeting_id=$1 AND decision IS NULL", [m.id]);
+    for (const p of held) {
+      await db.run("UPDATE proposals SET status='open', meeting_id=NULL WHERE id=$1", [p.id]);
+      await proposals.log(p.id, user, `Back in the open pool: ${m.title} was deleted`);
+    }
+    await db.run("DELETE FROM meetings WHERE id=$1", [m.id]);
+    return held.length;
+  });
+  console.log(`[audit] meeting #${m.id} (${m.title}) deleted by ${user}`);
+  req.flash("success", `Deleted ${m.title}.${moved ? ` ${moved} proposal${moved === 1 ? " is" : "s are"} back in the open pool.` : ""}`);
+  res.redirect("/meetings");
+});
+
 router.post("/:id/items", manage, load, async (req, res) => {
   const m = M(req);
   await db.run("INSERT INTO agenda_items(meeting_id,sort,kind,title,body) VALUES ($1,$2,'block',$3,$4)", [
