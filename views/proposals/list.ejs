@@ -5,7 +5,10 @@
 %>
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h1 class="h3 mb-0">Proposals</h1>
+  <div class="d-flex gap-2">
+  <% if (user && user.hasPermission([GOVPERMS.MANAGE, GOVPERMS.FUNDING])) { %><a href="<%= base %>/proposals/funding" class="btn btn-outline-secondary" aria-label="Funding inbox" title="Funding inbox"><%- icon('inbox') %><span class="hg-label">Funding inbox</span></a><% } %>
   <% if (user && user.hasPermission(GOVPERMS.PROPOSE)) { %><a href="<%= base %>/proposals/new" class="btn btn-dark" aria-label="Submit proposal" title="Submit proposal"><%- icon('plus-lg') %><span class="hg-label">Submit proposal</span></a><% } %>
+  </div>
 </div>
 
 <form class="row g-2 mb-3" method="get">

@@ -1,7 +1,7 @@
 <%- include('../partials/head') %>
 <div style="max-width: 40rem" class="mx-auto">
   <div class="d-flex justify-content-between align-items-center mb-2">
-    <div class="meta"><span id="dot" class="text-danger"><%- icon('broadcast') %></span> <span id="state-label"><%= m.status === 'live' ? 'Live' : 'Not started' %></span>: <%= m.title %></div>
+    <div class="meta"><span id="state-label"><%= m.status === 'live' ? 'Started' : 'Not started' %></span><span id="dot" class="text-warning"></span>: <%= m.title %></div>
     <div class="meta" id="pos"></div>
   </div>
 
@@ -36,7 +36,7 @@
     function renderSlide() {
       const s = slides[current];
       const waiting = status === 'scheduled';
-      document.getElementById('state-label').textContent = status === 'live' ? 'Live' : status === 'completed' ? 'Adjourned' : 'Not started';
+      document.getElementById('state-label').textContent = status === 'live' ? 'Started' : status === 'completed' ? 'Adjourned' : 'Not started';
       document.getElementById('slide').innerHTML = (waiting ? '<p class="alert alert-light border small mb-3"><%- icon('hourglass-split') %> The meeting hasn\'t started yet. This page will follow along once it does.</p>' : '')
         + (s ? s.html : '');
       document.getElementById('pos').textContent = slides.length && !waiting ? `${current + 1} / ${slides.length}` : '';
@@ -64,8 +64,8 @@
     }));
 
     const socket = io({ path: hg.base + '/socket.io' });
-    socket.on('connect', () => { socket.emit('join', `meeting:${MID}`); document.getElementById('dot').className = 'text-danger'; load(); });
-    socket.on('disconnect', () => { document.getElementById('dot').className = 'text-secondary'; });
+    socket.on('connect', () => { socket.emit('join', `meeting:${MID}`); document.getElementById('dot').textContent = ''; load(); });
+    socket.on('disconnect', () => { document.getElementById('dot').textContent = ' · reconnecting…'; });
     socket.on('slide', ({ index }) => { current = index; renderSlide(); });
     socket.on('agenda', load);
     socket.on('status', load);

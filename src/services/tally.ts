@@ -59,10 +59,12 @@ export interface IrvRound {
   counts: Row[];
   exhausted: number;
   eliminated: string | null;
+  /** How a tie in this round was handled. */
+  note?: string;
 }
 export type QuestionTally =
   | { kind: "bars"; total: number; rows: Row[] }
-  | { kind: "irv"; total: number; rounds: IrvRound[]; winner: Row | null; rows: Row[] }
+  | { kind: "irv"; total: number; rounds: IrvRound[]; winner: Row | null; tie: string[] | null; rows: Row[] }
   | { kind: "text"; total: number; responses: string[] };
 
 export function optionLabel(q: Question, id: string): string {
@@ -125,18 +127,26 @@ function countMulti(q: Question, answers: (Answer | undefined)[]): QuestionTally
  * first-round votes, then alphabetically (deterministic, but the House Chair
  * should review any tie).
  */
-export function instantRunoff(q: Question, answers: (Answer | undefined)[]): QuestionTally {
-  const ballots = answers
-    .filter((a): a is string[] => Array.isArray(a))
-    .map((r) => [...new Set(r.map((id) => (id.startsWith(WRITE_IN) ? writeInKey(id.slice(WRITE_IN.length)) : id)))])
-    .filter((r) => r.length);
+const listNames = (xs: Row[]) => {
+  const n = xs.map((c) => c.label);
+  return n.length <= 2 ? n.join(" and ") : `${n.slice(0, -1).join(", ")} and ${n.at(-1)}`;
+};
 
-  const continuing = new Set<string>(q.options.map((o) => o.id));
-  for (const b of ballots) for (const id of b) continuing.add(id);
-  const firstRound = new Map<string, number>();
-  const rounds: IrvRound[] = [];
-  let winner: Row | null = null;
+type IrvRun = { rounds: IrvRound[]; winner: Row | null; tie: string[] | null };
 
+/**
+ * One instant-runoff count from the given continuing candidates. Ties for
+ * last place are never broken by name or at random:
+ *  1. Backward tie-break: whoever had fewer votes in the latest earlier round
+ *     where the tied candidates differed is eliminated.
+ *  2. Still tied, and their combined votes are below every other candidate:
+ *     eliminate them together (no transfer between them could change who wins).
+ *  3. Still tied: count each possible elimination. If all give the same winner,
+ *     carry on; otherwise (or if everyone left is tied) the result is a tie.
+ */
+function runIrv(q: Question, ballots: string[][], start: Set<string>, prior: IrvRound[], depth: number): IrvRun {
+  const continuing = new Set(start);
+  const rounds = [...prior];
   while (continuing.size > 0) {
     const tally = new Map<string, number>([...continuing].map((c) => [c, 0]));
     let exhausted = 0;
@@ -146,36 +156,82 @@ export function instantRunoff(q: Question, answers: (Answer | undefined)[]): Que
       else tally.set(top, tally.get(top)! + 1);
     }
     const active = ballots.length - exhausted;
-    if (!rounds.length) for (const [c, n] of tally) firstRound.set(c, n);
     const round: IrvRound = {
       counts: [...tally]
         .map(([id, n]) => ({ id, label: optionLabel(q, id), count: n, share: active ? n / active : 0 }))
-        .sort((a, b) => b.count - a.count),
+        .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
       exhausted,
       eliminated: null,
     };
     rounds.push(round);
 
     const leader = round.counts[0];
-    if (!leader || active === 0) break;
-    if (leader.count * 2 > active || continuing.size === 1) {
-      winner = leader;
-      break;
-    }
-    const min = Math.min(...round.counts.map((c) => c.count));
-    const lowest = round.counts
-      .filter((c) => c.count === min)
-      .sort((a, b) => (firstRound.get(a.id) ?? 0) - (firstRound.get(b.id) ?? 0) || a.label.localeCompare(b.label))[0];
-    round.eliminated = lowest.label;
-    continuing.delete(lowest.id);
-  }
+    if (!leader || active === 0) return { rounds, winner: null, tie: null };
+    if (leader.count * 2 > active || continuing.size === 1) return { rounds, winner: leader, tie: null };
 
+    const min = Math.min(...round.counts.map((c) => c.count));
+    const lowest = round.counts.filter((c) => c.count === min);
+    let tied = lowest;
+    for (let r = rounds.length - 2; r >= 0 && tied.length > 1; r--) {
+      const prev = new Map(rounds[r].counts.map((c) => [c.id, c.count as number]));
+      const m = Math.min(...tied.map((c) => prev.get(c.id) ?? 0));
+      const fewer = tied.filter((c) => (prev.get(c.id) ?? 0) === m);
+      if (fewer.length < tied.length) {
+        tied = fewer;
+        round.note = `${listNames(lowest)} tied for last; ${listNames(fewer)} had fewer votes in round ${r + 1}.`;
+      }
+    }
+
+    if (tied.length > 1) {
+      const others = round.counts.filter((c) => !tied.includes(c));
+      if (!others.length) {
+        round.note = `${listNames(tied)} tied.`;
+        return { rounds, winner: null, tie: tied.map((c) => c.label) };
+      }
+      const combined = tied.reduce((n, c) => n + c.count, 0);
+      if (combined < Math.min(...others.map((c) => c.count))) {
+        round.eliminated = listNames(tied);
+        round.note = `${listNames(tied)} eliminated together (combined votes below every other candidate).`;
+        for (const c of tied) continuing.delete(c.id);
+        continue;
+      }
+      if (depth < 3 && tied.length <= 4) {
+        const branches = tied.map((c) => {
+          const next = new Set(continuing);
+          next.delete(c.id);
+          return runIrv(q, ballots, next, [...rounds.slice(0, -1), { ...round, eliminated: c.label }], depth + 1);
+        });
+        const w = branches[0].winner?.id;
+        if (w && branches.every((b) => !b.tie && b.winner?.id === w)) {
+          const at = rounds.length - 1;
+          branches[0].rounds[at] = { ...branches[0].rounds[at], note: `${listNames(tied)} tied for last; either elimination gives the same winner.` };
+          return branches[0];
+        }
+      }
+      round.note = `${listNames(tied)} tied for last; the winner depends on which is eliminated.`;
+      return { rounds, winner: null, tie: tied.map((c) => c.label) };
+    }
+    round.eliminated = tied[0].label;
+    continuing.delete(tied[0].id);
+  }
+  return { rounds, winner: null, tie: null };
+}
+
+export function instantRunoff(q: Question, answers: (Answer | undefined)[]): QuestionTally {
+  const ballots = answers
+    .filter((a): a is string[] => Array.isArray(a))
+    .map((r) => [...new Set(r.map((id) => (id.startsWith(WRITE_IN) ? writeInKey(id.slice(WRITE_IN.length)) : id)))])
+    .filter((r) => r.length);
+  const candidates = new Set<string>(q.options.map((o) => o.id));
+  for (const b of ballots) for (const id of b) candidates.add(id);
+  const { rounds, winner, tie } = runIrv(q, ballots, candidates, [], 0);
   const last = rounds.at(-1);
   return {
     kind: "irv",
     total: ballots.length,
     rounds,
     winner: winner && { ...winner, threshold: thresholdInfo(q, winner.share) },
+    tie,
     rows: last ? last.counts.map((c) => ({ ...c, threshold: winner && c.id === winner.id ? thresholdInfo(q, c.share) : null })) : [],
   };
 }

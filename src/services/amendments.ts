@@ -84,7 +84,7 @@ export function isPlaceholderTitle(title: string | null | undefined, docTitle = 
   return stock.includes(t) || forDoc.includes(t);
 }
 
-export const TITLE_HINT = 'Say what it changes, e.g. "Move spring elections to April".';
+export const TITLE_HINT = 'e.g. "Change quiet hours"';
 
 /** Why this amendment can't go to a vote yet (no real title, or no changes), or null. */
 export async function readyError(a: Row): Promise<string | null> {

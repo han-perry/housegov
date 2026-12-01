@@ -25,6 +25,12 @@
     .slide-decision { font-family: "IBM Plex Sans", sans-serif; color: #166534; }
     .qr { position: fixed; right: 14px; top: 14px; z-index: 30; background: #fff; padding: 6px; border-radius: 6px; box-shadow: 0 1px 4px #0003; text-align: center; font: 11px "IBM Plex Sans", sans-serif; color: #3f3f46; }
     .qr img { width: 110px; height: 110px; display: block; margin: 0 auto; }
+    button.qr { border: 0; cursor: pointer; }
+    /* Shown when the QR code is hidden: a corner triangle that brings it back. */
+    .qr-tab { position: fixed; top: 0; right: 0; z-index: 30; width: 0; height: 0; padding: 0; background: none; cursor: pointer;
+      border-style: solid; border-width: 0 36px 36px 0; border-color: transparent #a1a1aa transparent transparent; }
+    .qr-tab:hover, .qr-tab:focus-visible { border-right-color: #18181b; outline: none; }
+    [hidden] { display: none !important; }
     .qr .short-url { font-size: 10px; margin-top: 3px; color: #18181b; }
     .qr .short-url b { font-family: "IBM Plex Mono", ui-monospace, monospace; font-weight: 600; }
     .adhoc { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 30; background: #18181b; color: #fff; border-radius: 10px; padding: 12px 22px; font: 20px "IBM Plex Sans", sans-serif; display: none; }
@@ -38,7 +44,8 @@
 </head>
 <body>
   <div class="reveal"><div class="slides" id="slides"></div></div>
-  <div class="qr"><img src="<%= base %>/meetings/<%= m.id %>/qr.svg" alt="QR code for live view">Scan to follow &amp; vote<div class="short-url"><b><%= shortLive %></b></div></div>
+  <button type="button" class="qr" id="qr" title="Click to hide"><img src="<%= base %>/meetings/<%= m.id %>/qr.svg" alt="QR code to follow along">Scan to follow &amp; vote<div class="short-url"><b><%= shortLive %></b></div></button>
+  <button type="button" class="qr-tab" id="qr-tab" title="Show QR code" aria-label="Show QR code" hidden></button>
   <div class="adhoc" id="adhoc"></div>
   <div class="more" id="more"><span>▼ continues below</span></div>
 
@@ -51,6 +58,21 @@
     const MID = <%= m.id %>;
     const BASE = document.documentElement.dataset.base || '';
     let suppress = false, live = <%- JSON.stringify(m.status === 'live') %>;
+
+    // Click the QR code to hide it; the corner triangle shows it again. Remembered for this browser session.
+    (() => {
+      const qr = document.getElementById('qr'), tab = document.getElementById('qr-tab'), key = `hg.qr.hidden.${MID}`;
+      const set = (hidden) => {
+        qr.hidden = hidden; tab.hidden = !hidden;
+        try { hidden ? sessionStorage.setItem(key, '1') : sessionStorage.removeItem(key); } catch {}
+      };
+      let start = false;
+      try { start = sessionStorage.getItem(key) === '1'; } catch {}
+      set(start);
+      // Blur after clicking so Space and the arrow keys keep driving the slides.
+      qr.addEventListener('click', () => { set(true); qr.blur(); });
+      tab.addEventListener('click', () => { set(false); tab.blur(); });
+    })();
 
     async function load() {
       const state = await (await fetch(`${BASE}/meetings/${MID}/state`)).json();

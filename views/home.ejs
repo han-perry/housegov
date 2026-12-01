@@ -11,19 +11,23 @@
               <div class="meta"><%= fmtDate(next.meeting_at) %></div>
             </div>
             <% if (next.status === 'live') { %>
-              <a class="btn btn-danger" href="<%= base %>/meetings/<%= next.id %>/live"><%- icon('broadcast') %> Live now: join</a>
+              <a class="btn btn-dark" href="<%= base %>/meetings/<%= next.id %>/live"><%- icon('box-arrow-in-right') %> Started: join</a>
             <% } %>
           </div>
-          <div class="mt-3 countdown-digits" data-countdown="<%= new Date(next.meeting_at).toISOString() %>" data-start="<%= countdownStart && new Date(countdownStart).toISOString() %>" data-progress="meeting-bar"></div>
-          <div class="progress mt-2" style="height: 10px" role="progressbar" aria-label="Time until meeting">
-            <div class="progress-bar bg-dark" id="meeting-bar" style="width: 0%"></div>
-          </div>
+          <% if (countdownStart) { %>
+            <div class="mt-3 countdown-digits" data-countdown="<%= new Date(next.meeting_at).toISOString() %>" data-start="<%= new Date(countdownStart).toISOString() %>" data-progress="meeting-bar"></div>
+            <div class="progress mt-2" style="height: 10px" role="progressbar" aria-label="Time since the last meeting">
+              <div class="progress-bar bg-dark" id="meeting-bar" style="width: 0%"></div>
+            </div>
+          <% } else { %>
+            <div class="mt-3 countdown-digits" data-countdown="<%= new Date(next.meeting_at).toISOString() %>"></div>
+          <% } %>
           <div class="mt-3 small">
             <% if (new Date() < new Date(next.cutoff_at)) { %>
               Proposal cutoff: <b><%= fmtDate(next.cutoff_at) %></b> (<span data-countdown="<%= new Date(next.cutoff_at).toISOString() %>" data-style="inline"></span> left).
-              Proposals submitted before then will be considered at this meeting.
+              Proposals submitted before then go to this meeting.
             <% } else { %>
-              The proposal cutoff for this meeting has passed. New proposals will go to the following meeting.
+              The proposal cutoff has passed. New proposals go to the following meeting.
             <% } %>
           </div>
         </div>

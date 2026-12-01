@@ -130,7 +130,7 @@ function cleanPayload(b: Partial<BuilderPayload>) {
   });
   if (!qs.some((q) => q.type !== "divider" && q.type !== "section")) errors.push("Add at least one question.");
   const used = qs.map((q) => q.amendment_id).filter((x): x is number => !!x);
-  if (new Set(used).size !== used.length) errors.push("Each amendment can be decided by only one question. Split it into separate amendments, or decide it in one question.");
+  if (new Set(used).size !== used.length) errors.push("An amendment can be decided by only one question.");
   return {
     errors,
     poll: { title, description: String(b.description ?? ""), secret: !!b.secret, show_live_results: !!b.show_live_results, opens, closes },

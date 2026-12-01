@@ -1,0 +1,39 @@
+<%- include('../partials/head') %>
+<%
+  const money = (n) => n === null || n === undefined ? '—' : '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const badge = { APPROVED: 'text-bg-success', REJECTED: 'text-bg-secondary', TABLED: 'text-bg-light border' };
+%>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Funding inbox</h1>
+  <a class="btn btn-sm btn-outline-secondary" href="<%= base %>/proposals"><%- icon('arrow-left') %><span>Proposals</span></a>
+</div>
+
+<% if (!rows.length) { %>
+  <p class="text-secondary">No funding requests.</p>
+<% } else { %>
+  <div class="list-group">
+    <% rows.forEach(r => { const changed = Number(r.final_amount) !== Number(r.amount); %>
+      <div class="list-group-item d-flex flex-wrap align-items-center gap-2">
+        <div class="flex-grow-1" style="min-width: 12rem">
+          <a class="fw-medium" href="<%= base %>/proposals/<%= r.id %>">#<%= r.id %> <%= r.title %></a>
+          <div class="meta">
+            <% if (r.decision) { %><span class="badge <%= badge[r.decision] || 'text-bg-light border' %>"><%= r.decision %></span><% } else { %><%= r.status === 'agenda' ? 'On agenda' : 'Open' %><% } %>
+            · <% if (r.account_number) { %>Account <code><%= r.account_number %></code><% } else { %>New account<% } %>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2 ms-auto">
+        <div class="text-end font-mono">
+          <%= money(r.final_amount) %>
+          <% if (changed) { %><div class="small text-secondary" title="Requested amount">req. <%= money(r.amount) %></div><% } %>
+        </div>
+        <% if (r.decision === 'APPROVED') { %>
+          <form method="post" action="<%= base %>/proposals/<%= r.id %>/funding/commit" onsubmit="return confirm('Commit <%= money(r.final_amount) %> for proposal #<%= r.id %>?')">
+            <button class="btn btn-sm btn-dark text-nowrap"><%- icon('bank') %><span>Commit funding</span></button>
+          </form>
+        <% } %>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+<% } %>
+<%- include('../partials/foot') %>

@@ -25,12 +25,12 @@
 
 <% const canManageDocs = user && user.hasPermission(GOVPERMS.DOCS_MANAGE); %>
 <% if (rev) { %><div class="alert alert-warning small" id="restore">
-  You're viewing an old version (<code><%= rev.slice(0, 7) %></code>). <a href="<%= base %>/docs/<%= doc.slug %>">View current</a> · <a href="<%= base %>/docs/<%= doc.slug %>/commits/<%= rev %>">View difference from current version</a>
+  You're viewing an old version (<code><%= rev.slice(0, 7) %></code>). <a href="<%= base %>/docs/<%= doc.slug %>">View current</a> · <a href="<%= base %>/docs/<%= doc.slug %>/commits/<%= rev %>">Compare with current</a>
   <% if (canManageDocs && !head.startsWith(rev)) { %>
     <form method="post" action="<%= base %>/docs/<%= doc.slug %>/restore-version" class="d-flex flex-wrap gap-2"
-      onsubmit="return confirm('Make this old version the current document? This creates a rollback change, which preserves the newer versions in the document\'s history.')">
+      onsubmit="return confirm('Make this version the current document again? Newer versions stay in the history.')">
       <input type="hidden" name="rev" value="<%= rev %>"><input type="hidden" name="expected_head" value="<%= head %>">
-      <input class="form-control form-control-sm flex-grow-1" style="min-width: 16rem; width: auto" name="reason" required maxlength="300" placeholder="Why, e.g. Undo accidental edit" aria-label="Reason for restoring this version">
+      <input class="form-control form-control-sm flex-grow-1" style="min-width: 16rem; width: auto" name="reason" required maxlength="300" placeholder="Reason, e.g. Undo accidental edit" aria-label="Reason for restoring this version">
       <button class="btn btn-sm btn-dark"><%- icon('arrow-counterclockwise') %> Restore this version</button>
     </form>
   <% } %>
@@ -59,7 +59,7 @@
       <details class="mt-4 small" id="delete">
         <summary class="text-danger">Archive this document…</summary>
         <form method="post" action="<%= base %>/docs/<%= doc.slug %>/delete" class="mt-2" style="max-width: 28rem">
-          <div class="text-secondary mb-1">This document is hidden from non-managers and its history is preserved. Unattached draft amendments are deleted. Type <b><%= doc.slug %></b> to confirm.</div>
+          <div class="text-secondary mb-1">This hides the document from everyone except docs managers and deletes its unattached draft amendments, while preserving the history. Type <b><%= doc.slug %></b> to confirm.</div>
           <div class="input-group input-group-sm">
             <input name="confirm" class="form-control" autocomplete="off" aria-label="Type the slug to confirm">
             <button class="btn btn-danger"><%- icon('archive') %> Archive document</button>

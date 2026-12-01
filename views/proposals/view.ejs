@@ -86,7 +86,7 @@
         <details>
           <summary class="small text-danger">Permanently delete…</summary>
           <form method="post" action="<%= base %>/proposals/<%= p.id %>/delete" class="mt-2">
-            <div class="small text-secondary mb-1">For offensive content or cleanup. This removes the record entirely. Type <b><%= p.id %></b> to confirm.</div>
+            <div class="small text-secondary mb-1">For offensive content or cleanup. Removes the record entirely. Type <b><%= p.id %></b> to confirm.</div>
             <input name="confirm" class="form-control form-control-sm mb-1" autocomplete="off">
             <button class="btn btn-sm btn-danger w-100"><%- icon('trash') %> Delete forever</button>
           </form>

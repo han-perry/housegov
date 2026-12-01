@@ -25,7 +25,7 @@
   <div id="tallies"></div>
 
   <h2 class="h5 mt-4">Public ledger</h2>
-  <p class="small text-secondary">Every ballot by vote ID. Find your vote ID to confirm your ballot was counted as cast.
+  <p class="small text-secondary">Find your vote ID to confirm your ballot was counted as cast.
     <% if (isManager) { %>As House Chair you can exclude ballots from the count. Exclusions are public.<% } %>
     <% if (poll.questions.some(q => q.type === 'text')) { %>Free-response answers aren't shown here.<% } %></p>
   <input class="form-control form-control-sm mb-2" style="max-width: 20rem" id="ledger-search" placeholder="Search vote ID or answer">
@@ -89,11 +89,18 @@
         }
         const rows = t.rows;
         if (t.kind === 'irv') {
-          summary.innerHTML = t.winner ? `Winner after ${t.rounds.length} round${t.rounds.length === 1 ? '' : 's'}: <b>${esc(t.winner.label)}</b> (${pct(t.winner.share)})${thresholdBadge(t.winner)}` : `${t.total} ballots`;
-          extra.innerHTML = `<details><summary>Round-by-round</summary><table class="table table-sm mt-2"><thead><tr><th>Round</th><th>Counts</th><th>Exhausted</th><th>Eliminated</th></tr></thead><tbody>` +
-            t.rounds.map((r, ri) => `<tr><td>${ri + 1}</td><td>${r.counts.map((c) => `${esc(c.label)}: ${c.count}`).join(', ')}</td><td>${r.exhausted}</td><td>${esc(r.eliminated || '—')}</td></tr>`).join('') + '</tbody></table></details>';
+          const n = t.rounds.length, after = `after ${n} round${n === 1 ? '' : 's'}`;
+          summary.innerHTML = t.winner ? `Winner ${after}: <b>${esc(t.winner.label)}</b> (${pct(t.winner.share)})${thresholdBadge(t.winner)}`
+            : t.tie ? `<span class="badge text-bg-warning">Tie</span> ${after}: ${t.tie.map((l) => `<b>${esc(l)}</b>`).join(', ')}`
+            : `${t.total} ballots`;
+          extra.innerHTML = `<details ${t.tie ? 'open' : ''}><summary>Round-by-round</summary><table class="table table-sm mt-2"><thead><tr><th>Round</th><th>Counts</th><th>Exhausted</th><th>Eliminated</th></tr></thead><tbody>` +
+            t.rounds.map((r, ri) => `<tr><td>${ri + 1}</td><td>${r.counts.map((c) => `${esc(c.label)}: ${c.count}`).join(', ')}</td><td>${r.exhausted}</td><td>${esc(r.eliminated || '—')}${r.note ? `<div class="text-secondary small">${esc(r.note)}</div>` : ''}</td></tr>`).join('') + '</tbody></table></details>';
         } else {
           summary.innerHTML = `${t.total} ballots`;
+          // Single-answer questions: say so when the top options are tied.
+          const top = Math.max(0, ...rows.map((r) => r.count));
+          const tiedTop = t.type !== 'multi' && top > 0 ? rows.filter((r) => r.count === top) : [];
+          if (tiedTop.length > 1) summary.innerHTML += ` · <span class="badge text-bg-warning">Tie</span> ${tiedTop.map((r) => `<b>${esc(r.label)}</b>`).join(', ')}`;
           if (t.thresholdRequired !== null && t.type !== 'multi') {
             // Threshold applies to the leading option only.
             const lead = rows.find((r) => r.threshold);

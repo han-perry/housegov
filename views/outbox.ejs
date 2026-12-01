@@ -1,6 +1,6 @@
 <%- include('partials/head') %>
 <h1 class="h3">Mail outbox</h1>
-<p class="text-secondary small">Set <code>SMTP_URL</code> to send real mail. Note: in dev this table pairs recipients with secret ballot codes, which is exactly why it isn't used in production.</p>
+<p class="text-secondary small">Dev only: includes secret ballot codes. Set <code>SMTP_URL</code> to send real mail.</p>
 <% mails.forEach(m => { %>
   <div class="card mb-2"><div class="card-body">
     <div class="meta"><%= fmtDate(m.created_at) %> · to <%= m.to_addr %></div>

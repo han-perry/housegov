@@ -11,12 +11,14 @@ import { wordCount } from "../services/markdown";
 import * as mail from "../services/mail";
 import * as discord from "../services/discord";
 import * as realtime from "../realtime";
+import * as accounts from "../services/accounts";
 import { MONEY_RE, intParam, str, safeReturn, back, wantsJson } from "./util";
 
 const router = Router();
 const manage = requirePerm(GOVPERMS.MANAGE);
 const manageOrPresent = requirePerm([GOVPERMS.MANAGE, GOVPERMS.PRESENTATION]);
 const anyEditor = requirePerm([GOVPERMS.MANAGE, GOVPERMS.PRESENTATION, GOVPERMS.FUNDING]);
+const fundingAdmin = requirePerm([GOVPERMS.MANAGE, GOVPERMS.FUNDING]);
 
 /**
  * What a user may change on a proposal: the summary/official text (House
@@ -56,6 +58,36 @@ router.get("/", async (req, res) => {
     params
   );
   res.render("proposals/list", { title: "Proposals", rows, q, status, type, page, pages: Math.max(1, Math.ceil(total / size)), total, TYPES: proposals.TYPES });
+});
+
+// ---- Funding inbox ---------------------------------------------------------
+// Every proposal with a funding request. Approved ones can be committed,
+// which will debit the account through the accounts API (services/accounts).
+router.get("/funding", fundingAdmin, async (_req, res) => {
+  const rows = await db.all(
+    `SELECT p.id, p.title, p.status, p.decision, p.created_at,
+            pa.amount, COALESCE(pa.final_amount, pa.amount) AS final_amount, pa.account_number
+     FROM proposals p JOIN proposal_attachments pa ON pa.proposal_id = p.id AND pa.kind = 'funding'
+     WHERE p.status <> 'dismissed'
+     ORDER BY (p.decision = 'APPROVED') DESC NULLS LAST, p.created_at DESC`
+  );
+  res.render("proposals/funding", { title: "Funding inbox", rows });
+});
+
+router.post("/:id/funding/commit", fundingAdmin, async (req, res) => {
+  const id = intParam(req.params.id);
+  const f = await db.get(
+    `SELECT p.decision, COALESCE(pa.final_amount, pa.amount) AS amount, pa.account_number
+     FROM proposals p JOIN proposal_attachments pa ON pa.proposal_id = p.id AND pa.kind = 'funding' WHERE p.id = $1`,
+    [id]
+  );
+  if (!f) req.flash("danger", "That proposal has no funding request.");
+  else if (f.decision !== "APPROVED") req.flash("danger", "Only approved funding can be committed.");
+  else {
+    const r = await accounts.debit({ proposalId: id, amount: String(f.amount), account: f.account_number, actor: req.user!.username });
+    req.flash(r.ok ? "success" : "warning", r.ok ? `Committed (${r.reference}).` : r.reason);
+  }
+  res.redirect("/proposals/funding");
 });
 
 // ---- Submit ----------------------------------------------------------------
@@ -113,7 +145,7 @@ router.post("/", requirePerm(GOVPERMS.PROPOSE), async (req, res) => {
   if (v.type === "fundrequest") {
     if (!v.amount) errors.push("Fund requests must specify an amount");
     else if (!MONEY_RE.test(v.amount)) errors.push("Funding amount does not look like a monetary amount");
-    if (v.account && !proposals.ACCOUNT_RE.test(v.account)) errors.push("The account number can only contain letters, digits, spaces, dots, dashes and slashes (or leave it blank for a new account).");
+    if (v.account && !proposals.ACCOUNT_RE.test(v.account)) errors.push("Account numbers can only contain letters, digits, spaces and . - /");
   }
   if (!v.summary) errors.push("Please supply a summary");
   const words = wordCount(v.summary);
@@ -235,7 +267,7 @@ router.post("/:id/edit", anyEditor, async (req, res) => {
   const funding = can.funding ? p.funding : null;
   const account = proposals.normalizeAccount(req.body.account_number);
   if (funding && account && !proposals.ACCOUNT_RE.test(account)) {
-    req.flash("danger", "The account number can only contain letters, digits, spaces, dots, dashes and slashes (or leave it blank for a new account).");
+    req.flash("danger", "Account numbers can only contain letters, digits, spaces and . - /");
     return res.redirect(editUrl);
   }
   if (funding && amount && Number(amount) !== Number(funding.final_amount)) {
@@ -320,7 +352,7 @@ router.post("/:id/amendments/:amendmentId/detach", manage, async (req, res) => {
     return res.redirect(`/proposals/${id}`);
   }
   if (a.status === "applied" || a.status === "rejected") {
-    req.flash("danger", `Amendment #${a.id} was already ${a.status}, so it stays on the record of this proposal.`);
+    req.flash("danger", `Amendment #${a.id} was already ${a.status}; it stays on this proposal.`);
     return res.redirect(`/proposals/${id}`);
   }
   const p = await db.get("SELECT meeting_id FROM proposals WHERE id=$1", [id]);

@@ -16,7 +16,7 @@
       <label class="form-label small" for="p-closes">Closes</label>
       <input type="datetime-local" class="form-control mb-2" id="p-closes">
       <div class="form-check"><input class="form-check-input" type="checkbox" id="p-secret" <%= hasBallots ? 'disabled' : '' %>><label class="form-check-label" for="p-secret">Secret ballot</label></div>
-      <div class="form-text mb-2">Secret ballots hash votes and prevent the server from storing direct links from votes to usernames. <b>You cannot change this later.</b></div>
+      <div class="form-text mb-2">Votes are stored without a link to who cast them. <b>You can't change this later.</b></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" id="p-live"><label class="form-check-label" for="p-live">Show live public results</label></div>
       <div class="form-text mt-3"><%- icon('journal-text') %> Tip: A multiple choice question can automatically decide to apply an amendment or policy change.</div>
     </div>
